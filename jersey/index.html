@@ -228,6 +228,14 @@
       </div>
       <span class="studio-note">Your idea is transferred to the existing draft form. AI chat and saved research retrieval will be connected in a future phase.</span>
     </section>
+    <section class="card" id="studioResearchPanel">
+      <div class="row"><strong>Research Intelligence</strong><span class="chip amber">Source-aware drafts</span></div>
+      <p class="studio-note">Search your saved service research before generating new creative work. Content and clinical claims require review.</p>
+      <div class="field"><label class="label" for="studioService">Service</label><select id="studioService"><option value="">All services</option></select></div>
+      <button class="btn" type="button" id="studioLoadResearch">Load saved research</button>
+      <div id="studioResearchStatus" class="studio-note" role="status" aria-live="polite"></div>
+      <div id="studioResearchResults"></div>
+    </section>
     <h2 class="section-title" style="font-size:18px">Explore your studio</h2>
     <div class="studio-grid">
       <button class="studio-tile" type="button" data-studio="research"><span class="studio-symbol">🔎</span><strong>Deep Research</strong><small>Explore evidence, audiences and competitors</small></button>
@@ -237,11 +245,7 @@
       <button class="studio-tile" type="button" data-studio="video"><span class="studio-symbol">🎬</span><strong>Video Studio</strong><small>Plan presenter videos and creative assets</small></button>
       <button class="studio-tile" type="button" data-studio="campaign"><span class="studio-symbol">🗓️</span><strong>Campaign Builder</strong><small>Map a cohesive series of posts</small></button>
     </div>
-    <section class="card">
-      <div class="row"><strong>Research library</strong><span class="chip green">Coming next</span></div>
-      <p class="studio-note">Saved research, source links and compliance checks will live here. Long raw Apify captions will stay behind a details view.</p>
-      <button class="btn" type="button" id="studioLibrary">Open media library</button>
-    </section>
+    <section class="card"><div class="row"><strong>Media library</strong><span class="chip blue">Existing assets</span></div><p class="studio-note">Your approved photos and B-roll continue to live in the existing Library.</p><button class="btn" type="button" id="studioLibrary">Open media library</button></section>
   </main>
   <main id="view-approve"></main>
   <main id="view-videos" class="hidden"></main>
@@ -491,7 +495,7 @@
   var TOKEN = null;
   try { TOKEN = localStorage.getItem('jw_token'); } catch (e) {}
   function saveToken(t){ TOKEN=t; try{ if(t) localStorage.setItem('jw_token',t); else localStorage.removeItem('jw_token'); }catch(e){} }
-  var API_FNS=['getAppData','approveDraft','skipDraft','videoOk','videoDontPost','createRequest','syncLibrary','getLibrary','updateLibraryItem','bulkApproveDevices','startFilmUpload','finishFilmUpload','startBrollUpload','finishBrollUpload'];
+  var API_FNS=['getAppData','approveDraft','skipDraft','videoOk','videoDontPost','createRequest','syncLibrary','getLibrary','updateLibraryItem','bulkApproveDevices','startFilmUpload','finishFilmUpload','startBrollUpload','finishBrollUpload','getStudioResearch'];
   function api(){
     var ok=function(){}, fail=function(e){toast(e.message);}, o={};
     o.withSuccessHandler=function(f){ok=f;return o;};
@@ -567,6 +571,54 @@
       if(idea){var notes=document.getElementById('notes');if(notes){notes.value=notes.value.trim()?notes.value.trim()+'\\n'+idea:idea;notes.focus();}}
     });
     document.getElementById('studioLibrary').addEventListener('click',function(){show('library');});
+
+    var researchData=null, researchBusy=false;
+    var serviceEl=document.getElementById('studioService');
+    var researchStatus=document.getElementById('studioResearchStatus');
+    var resultsEl=document.getElementById('studioResearchResults');
+    function renderStudioResearch(data){
+      researchData=data;
+      var selected=serviceEl.value;
+      var opts='<option value="">All services</option>';
+      (data.services||[]).forEach(function(s){opts+='<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>';});
+      serviceEl.innerHTML=opts;
+      if(selected&&Array.from(serviceEl.options).some(function(o){return o.value===selected;}))serviceEl.value=selected;
+      var services={};(data.services||[]).forEach(function(s){services[s.id]=s;});
+      var insights=data.insights||[], sources=data.sources||[], hooks=data.hooks||[];
+      var html='<div class="studio-note" style="margin:12px 0">'+insights.length+' insights · '+sources.length+' sources · '+hooks.length+' saved hooks</div>';
+      if(!insights.length&&!hooks.length)html+='<p class="studio-note">No saved insights for this selection yet.</p>';
+      insights.forEach(function(i){
+        var service=services[i.service_id]||{};
+        var related=sources.filter(function(s){return (i.source_ids||[]).indexOf(s.id)>=0;}).slice(0,6);
+        html+='<article class="card" style="margin:10px 0;gap:9px"><div class="row"><span class="chip blue">'+esc(i.category||'Insight')+'</span><span class="chip amber">'+esc(i.review_status||'Unreviewed')+'</span></div>'
+          +'<strong>'+esc(i.title||'Untitled insight')+'</strong><p class="studio-note">'+esc(i.insight||'')+'</p>'
+          +'<span class="studio-note">'+esc(service.name||'')+(service.owner_approved?' · Service summary approved':' · Service summary not approved')+'</span>'
+          +(related.length?'<details><summary>Evidence &amp; sources ('+related.length+')</summary>'+related.map(function(s){
+            var url=String(s.source_url||'');var safe=/^https:\/\//i.test(url)?url:'';
+            return '<p class="studio-note">'+(safe?'<a href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer">'+esc(s.headline||s.platform||'Open source')+'</a>':esc(s.headline||'Source'))+' · '+esc(s.medical_claim_status||'unreviewed')+' · '+esc(s.evidence_grade||'not assessed')+'</p>';
+          }).join('')+'</details>':'<span class="studio-note">No source linked to this insight.</span>')
+          +'<button type="button" class="btn" data-studio-idea="'+esc(i.id)+'">Develop this angle</button></article>';
+      });
+      hooks.forEach(function(h){html+='<article class="card" style="margin:10px 0"><span class="chip blue">Saved hook</span><strong>'+esc(h.hook_text||'')+'</strong><span class="studio-note">'+esc(h.review_status||'Unreviewed')+'</span></article>';});
+      resultsEl.innerHTML=html;
+      resultsEl.querySelectorAll('[data-studio-idea]').forEach(function(b){b.addEventListener('click',function(){
+        var insight=insights.find(function(x){return x.id===b.dataset.studioIdea;});
+        if(!insight)return;
+        input.value='Develop a compliant marketing idea from this unverified research insight: '+String(insight.title||'')+'. '+String(insight.insight||'')+'. Verify claims and keep source limitations visible.';
+        input.focus();input.scrollIntoView({behavior:'smooth',block:'center'});
+      });});
+      researchStatus.textContent=data.notice||'Saved research loaded.';
+    }
+    function loadStudioResearch(){
+      if(researchBusy)return;researchBusy=true;
+      researchStatus.textContent='Loading saved research…';resultsEl.innerHTML='';
+      api().withSuccessHandler(function(data){researchBusy=false;renderStudioResearch(data);})
+        .withFailureHandler(function(e){researchBusy=false;researchStatus.textContent=e.message||'Could not load research.';})
+        .getStudioResearch(serviceEl.value||'');
+    }
+    document.getElementById('studioLoadResearch').addEventListener('click',loadStudioResearch);
+    serviceEl.addEventListener('change',loadStudioResearch);
+
   })();
 
   function load(){
