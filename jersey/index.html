@@ -130,7 +130,7 @@
   .toggle{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}
   /* nav */
   nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:10;padding-bottom:env(safe-area-inset-bottom)}
-  nav .inner{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:72px}
+  nav .inner{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));height:72px}
   nav button{border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:500;color:var(--muted);position:relative}
   nav button[aria-current=page]{color:var(--green);font-weight:700}
   .badge{position:absolute;top:10px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:999px;background:var(--green);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px}
@@ -171,6 +171,26 @@
   .login form{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 22px;display:flex;flex-direction:column;gap:14px}
   .login input{height:48px;border-radius:12px;border:1px solid var(--field);padding:0 14px;font:400 16px Inter,sans-serif;background:var(--card)}
   .login .err{color:var(--red);font-size:14px;min-height:18px}
+
+
+  .studio-chat{max-height:430px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--wash);border:1px solid var(--line);border-radius:14px}
+  .studio-bubble{max-width:95%;white-space:pre-wrap;overflow-wrap:anywhere;padding:11px 13px;font-size:13px;line-height:1.55;border-radius:13px;background:var(--card);border:1px solid var(--line)}
+  .studio-bubble.user{align-self:flex-end;background:var(--green-soft);color:var(--ink);border-color:transparent}
+  .studio-bubble.assistant{align-self:flex-start}
+  .studio-bubble.system{color:var(--muted);font-size:12px}
+  #studioAiSources a{overflow-wrap:anywhere}
+  /* Creative Studio */
+  .studio-hero{padding:24px 20px;border-radius:22px;color:#fff;background:linear-gradient(130deg,#0E4F5C,#176B65 65%,#1F7A52)}
+  .studio-hero h1{font:800 27px/1.2 'Plus Jakarta Sans',sans-serif;margin:10px 0}
+  .studio-hero p{font-size:13px;line-height:1.6;color:#E0F5EE;margin:0}
+  .studio-kicker{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:#A8E6D1}
+  .studio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .studio-tile{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:18px;padding:18px 14px;display:flex;align-items:flex-start;text-align:left;gap:8px;flex-direction:column;min-height:128px}
+  .studio-tile strong{font-size:14px}.studio-tile small{font-size:12px;line-height:1.5;color:var(--muted)}
+  .studio-tile:focus-visible{outline:3px solid var(--green)}
+  .studio-symbol{font-size:24px;line-height:1}
+  .studio-note{font-size:12px;color:var(--muted);line-height:1.6}
+  .studio-actions{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -199,6 +219,64 @@
     </div>
   </header>
 
+
+  <main id="view-studio" class="hidden">
+    <section class="studio-hero">
+      <div class="studio-kicker">✦ Tidecast Creative Studio</div>
+      <h1>What are we creating today?</h1>
+      <p>From customer insights to compelling hooks, campaigns, videos and posts — all in one creative workspace.</p>
+    </section>
+    <section class="card">
+      <label class="label" for="studioPrompt">Start with an idea</label>
+      <textarea id="studioPrompt" rows="3" placeholder="e.g. Create five empathetic hooks for adults researching neuropathy treatment"></textarea>
+      <div class="studio-actions">
+        <button class="btn primary" type="button" id="studioDraft">Continue to New Post</button>
+        <button class="btn" type="button" id="studioCopy">Copy idea</button>
+      </div>
+      <span class="studio-note">Your idea is transferred to the existing draft form. Use the AI assistant below to develop your idea. Nothing is published automatically.</span>
+    </section>
+
+    <section class="card" id="studioAiPanel">
+      <div class="row"><strong>✦ AI Creative Assistant</strong><span class="chip green">Research-aware</span></div>
+      <p class="studio-note">Ask for fresh hooks, buying moments, presenter scripts, ad concepts or an entire campaign. Your selected research service will be used as context.</p>
+      <div class="studio-actions" id="studioSuggestions">
+        <button class="btn" type="button" data-ai-prompt="Give me five original, empathetic hooks for this service.">Five hooks</button>
+        <button class="btn" type="button" data-ai-prompt="Find three buying situations and the feelings or motivations behind them, without using fear or shame.">Buying situations</button>
+        <button class="btn" type="button" data-ai-prompt="Draft a 40-second educational presenter script for this service with a gentle call to action.">Video script</button>
+        <button class="btn" type="button" data-ai-prompt="Build a five-post content campaign with different creative angles and review flags.">Campaign</button>
+      </div>
+      <div class="studio-chat" id="studioChat" role="log" aria-live="polite" aria-label="Creative Studio conversation">
+        <div class="studio-bubble system">Choose a service, then ask what you want to create. Insights are used as draft research, not verified medical claims.</div>
+      </div>
+      <label class="label" for="studioAiInput">Your instruction</label>
+      <textarea id="studioAiInput" rows="3" maxlength="1200" placeholder="Try: Develop three hook ideas for shockwave treatment and include sources."></textarea>
+      <div class="studio-actions">
+        <button class="btn primary" type="button" id="studioAsk">Generate with AI</button>
+        <button class="btn" type="button" id="studioUseReply" disabled>Use latest result</button>
+        <button class="btn" type="button" id="studioResetChat">New conversation</button>
+      </div>
+      <div id="studioAiStatus" class="studio-note" role="status" aria-live="polite"></div>
+      <details id="studioSourcesDetails"><summary>Related saved research sources (verify independently)</summary><div id="studioAiSources" class="studio-note">Available with a generated response.</div></details>
+    </section>
+    <section class="card" id="studioResearchPanel">
+      <div class="row"><strong>Research Intelligence</strong><span class="chip amber">Source-aware drafts</span></div>
+      <p class="studio-note">Search your saved service research before generating new creative work. Content and clinical claims require review.</p>
+      <div class="field"><label class="label" for="studioService">Service</label><select id="studioService"><option value="">All services</option></select></div>
+      <button class="btn" type="button" id="studioLoadResearch">Load saved research</button>
+      <div id="studioResearchStatus" class="studio-note" role="status" aria-live="polite"></div>
+      <div id="studioResearchResults"></div>
+    </section>
+    <h2 class="section-title" style="font-size:18px">Explore your studio</h2>
+    <div class="studio-grid">
+      <button class="studio-tile" type="button" data-studio="research"><span class="studio-symbol">🔎</span><strong>Deep Research</strong><small>Explore evidence, audiences and competitors</small></button>
+      <button class="studio-tile" type="button" data-studio="hooks"><span class="studio-symbol">⚡</span><strong>Hook Lab</strong><small>Develop scroll-stopping angles</small></button>
+      <button class="studio-tile" type="button" data-studio="situations"><span class="studio-symbol">💚</span><strong>Buying Situations</strong><small>Understand motivations and moments</small></button>
+      <button class="studio-tile" type="button" data-studio="ads"><span class="studio-symbol">📣</span><strong>Ad Intelligence</strong><small>Turn competitor observations into ideas</small></button>
+      <button class="studio-tile" type="button" data-studio="video"><span class="studio-symbol">🎬</span><strong>Video Studio</strong><small>Plan presenter videos and creative assets</small></button>
+      <button class="studio-tile" type="button" data-studio="campaign"><span class="studio-symbol">🗓️</span><strong>Campaign Builder</strong><small>Map a cohesive series of posts</small></button>
+    </div>
+    <section class="card"><div class="row"><strong>Media library</strong><span class="chip blue">Existing assets</span></div><p class="studio-note">Your approved photos and B-roll continue to live in the existing Library.</p><button class="btn" type="button" id="studioLibrary">Open media library</button></section>
+  </main>
   <main id="view-approve"></main>
   <main id="view-videos" class="hidden"></main>
   <main id="view-schedule" class="hidden"></main>
@@ -373,6 +451,9 @@
 
 <nav aria-label="Main">
   <div class="inner">
+    <button data-view="studio">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9z"/><path d="m19 18 .7 1.3L21 20l-1.3.7L19 22l-.7-1.3L17 20l1.3-.7z"/></svg>
+      Studio</button>
     <button data-view="approve" aria-current="page">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
       Approve<span class="badge hidden" id="badge-approve"></span></button>
@@ -444,7 +525,7 @@
   var TOKEN = null;
   try { TOKEN = localStorage.getItem('jw_token'); } catch (e) {}
   function saveToken(t){ TOKEN=t; try{ if(t) localStorage.setItem('jw_token',t); else localStorage.removeItem('jw_token'); }catch(e){} }
-  var API_FNS=['getAppData','approveDraft','skipDraft','videoOk','videoDontPost','createRequest','syncLibrary','getLibrary','updateLibraryItem','bulkApproveDevices','startFilmUpload','finishFilmUpload','startBrollUpload','finishBrollUpload'];
+  var API_FNS=['getAppData','approveDraft','skipDraft','videoOk','videoDontPost','createRequest','syncLibrary','getLibrary','updateLibraryItem','bulkApproveDevices','startFilmUpload','finishFilmUpload','startBrollUpload','finishBrollUpload','getStudioResearch','studioCreativeReply'];
   function api(){
     var ok=function(){}, fail=function(e){toast(e.message);}, o={};
     o.withSuccessHandler=function(f){ok=f;return o;};
@@ -479,7 +560,7 @@
 
   document.getElementById('helpBtn').addEventListener('click',function(){show('help');});
   function show(view){
-    ['approve','videos','schedule','library','new','help'].forEach(function(v){
+    ['studio','approve','videos','schedule','library','new','help'].forEach(function(v){
       document.getElementById('view-'+v).classList.toggle('hidden', v!==view);
     });
     document.querySelectorAll('nav button').forEach(function(b){
@@ -488,6 +569,165 @@
     window.scrollTo(0,0);
     if(view==='library' && !LIB) loadLibrary();
   }
+
+
+  /* Creative Studio v1: front-end planning on existing New Post flow. */
+  (function(){
+    var ideas={
+      research:'Research this service: patient questions, credible evidence, competitor themes, and opportunities. ',
+      hooks:'Generate five engaging, empathetic hooks about ',
+      situations:'Explore the buying situations, triggers and motivations behind ',
+      ads:'Analyze ad angles and develop original, compliant concepts for ',
+      video:'Create a 30–45 second presenter video script about ',
+      campaign:'Plan a week-long multi-format campaign about '
+    };
+    var input=document.getElementById('studioPrompt');
+    document.querySelectorAll('[data-studio]').forEach(function(b){
+      b.addEventListener('click',function(){
+        var prefix=ideas[b.dataset.studio]||'';
+        input.value=prefix+input.value;
+        input.focus();
+        input.scrollIntoView({behavior:'smooth',block:'center'});
+      });
+    });
+    document.getElementById('studioCopy').addEventListener('click',function(){
+      if(!input.value.trim()){toast('Enter an idea first.');return;}
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(input.value).then(function(){toast('Idea copied.');},function(){toast('Copy unavailable on this device.');});
+      else toast('Copy unavailable on this device.');
+    });
+    document.getElementById('studioDraft').addEventListener('click',function(){
+      var idea=input.value.trim();
+      show('new');
+      if(idea){var notes=document.getElementById('notes');if(notes){notes.value=notes.value.trim()?notes.value.trim()+'\\n'+idea:idea;notes.focus();}}
+    });
+    document.getElementById('studioLibrary').addEventListener('click',function(){show('library');});
+
+    var researchData=null, researchBusy=false;
+    var serviceEl=document.getElementById('studioService');
+    var researchStatus=document.getElementById('studioResearchStatus');
+    var resultsEl=document.getElementById('studioResearchResults');
+    function renderStudioResearch(data){
+      researchData=data;
+      var selected=serviceEl.value;
+      var opts='<option value="">All services</option>';
+      (data.services||[]).forEach(function(s){opts+='<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>';});
+      serviceEl.innerHTML=opts;
+      if(selected&&Array.from(serviceEl.options).some(function(o){return o.value===selected;}))serviceEl.value=selected;
+      var services={};(data.services||[]).forEach(function(s){services[s.id]=s;});
+      var insights=data.insights||[], sources=data.sources||[], hooks=data.hooks||[];
+      var html='<div class="studio-note" style="margin:12px 0">'+insights.length+' insights · '+sources.length+' sources · '+hooks.length+' saved hooks</div>';
+      if(!insights.length&&!hooks.length)html+='<p class="studio-note">No saved insights for this selection yet.</p>';
+      insights.forEach(function(i){
+        var service=services[i.service_id]||{};
+        var related=sources.filter(function(s){return (i.source_ids||[]).indexOf(s.id)>=0;}).slice(0,6);
+        html+='<article class="card" style="margin:10px 0;gap:9px"><div class="row"><span class="chip blue">'+esc(i.category||'Insight')+'</span><span class="chip amber">'+esc(i.review_status||'Unreviewed')+'</span></div>'
+          +'<strong>'+esc(i.title||'Untitled insight')+'</strong><p class="studio-note">'+esc(i.insight||'')+'</p>'
+          +'<span class="studio-note">'+esc(service.name||'')+(service.owner_approved?' · Service summary approved':' · Service summary not approved')+'</span>'
+          +(related.length?'<details><summary>Evidence &amp; sources ('+related.length+')</summary>'+related.map(function(s){
+            var url=String(s.source_url||'');var safe=/^https:\/\//i.test(url)?url:'';
+            return '<p class="studio-note">'+(safe?'<a href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer">'+esc(s.headline||s.platform||'Open source')+'</a>':esc(s.headline||'Source'))+' · '+esc(s.medical_claim_status||'unreviewed')+' · '+esc(s.evidence_grade||'not assessed')+'</p>';
+          }).join('')+'</details>':'<span class="studio-note">No source linked to this insight.</span>')
+          +'<button type="button" class="btn" data-studio-idea="'+esc(i.id)+'">Develop this angle</button></article>';
+      });
+      hooks.forEach(function(h){html+='<article class="card" style="margin:10px 0"><span class="chip blue">Saved hook</span><strong>'+esc(h.hook_text||'')+'</strong><span class="studio-note">'+esc(h.review_status||'Unreviewed')+'</span></article>';});
+      resultsEl.innerHTML=html;
+      resultsEl.querySelectorAll('[data-studio-idea]').forEach(function(b){b.addEventListener('click',function(){
+        var insight=insights.find(function(x){return x.id===b.dataset.studioIdea;});
+        if(!insight)return;
+        input.value='Develop a compliant marketing idea from this unverified research insight: '+String(insight.title||'')+'. '+String(insight.insight||'')+'. Verify claims and keep source limitations visible.';
+        input.focus();input.scrollIntoView({behavior:'smooth',block:'center'});
+      });});
+      researchStatus.textContent=data.notice||'Saved research loaded.';
+    }
+    function loadStudioResearch(){
+      if(researchBusy)return;researchBusy=true;
+      researchStatus.textContent='Loading saved research…';resultsEl.innerHTML='';
+      api().withSuccessHandler(function(data){researchBusy=false;renderStudioResearch(data);})
+        .withFailureHandler(function(e){researchBusy=false;researchStatus.textContent=e.message||'Could not load research.';})
+        .getStudioResearch(serviceEl.value||'');
+    }
+
+    // Conversation is kept in this browser tab only, never auto-published.
+    var studioTurns=[],studioLatest='',studioAiBusy=false;
+    var aiInput=document.getElementById('studioAiInput');
+    var chatEl=document.getElementById('studioChat');
+    var aiStatus=document.getElementById('studioAiStatus');
+    var useBtn=document.getElementById('studioUseReply');
+    function studioBubble(role,text){
+      var el=document.createElement('div');
+      el.className='studio-bubble '+role;
+      el.textContent=text;
+      chatEl.appendChild(el);
+      chatEl.scrollTop=chatEl.scrollHeight;
+    }
+    function studioSources(refs){
+      var el=document.getElementById('studioAiSources');el.textContent='';
+      if(!refs||!refs.length){el.textContent='No related saved sources were found. Verify claims independently.';return;}
+      refs.forEach(function(src){
+        var line=document.createElement('p');
+        var link=document.createElement('a');
+        try{var url=new URL(String(src.url||''));if(url.protocol!=='https:')throw Error('not https');
+          link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=String(src.title||src.url||'View source');
+          line.appendChild(link);
+        }catch(e){line.appendChild(document.createTextNode(String(src.title||'Source')));}
+        line.appendChild(document.createTextNode(' · '+String(src.medical_claim_status||'unreviewed')+' · '+String(src.evidence_grade||'not assessed')));
+        el.appendChild(line);
+      });
+    }
+    function sendStudioPrompt(){
+      if(studioAiBusy)return;
+      var message=aiInput.value.trim();
+      if(!message){message=input.value.trim();}
+      if(!message){aiStatus.textContent='Enter a topic or creative instruction first.';return;}
+      studioAiBusy=true;
+      var ask=document.getElementById('studioAsk');ask.disabled=true;ask.textContent='Generating…';
+      studioBubble('user',message);
+      aiStatus.textContent='Using saved research to prepare a draft…';
+      var history=studioTurns.slice(-6);
+      api().withSuccessHandler(function(result){
+        studioAiBusy=false;ask.disabled=false;ask.textContent='Generate with AI';
+        var reply=String(result.reply||'No response returned.');
+        studioBubble('assistant',reply);
+        if(result.mode!=='setup_required'){
+          studioTurns.push({role:'user',text:message},{role:'assistant',text:reply});
+          studioTurns=studioTurns.slice(-8);
+          studioLatest=reply;useBtn.disabled=false;
+        }
+        studioSources(result.references);
+        aiStatus.textContent=String(result.notice||'')+' '+(result.researchCount||0)+' relevant saved insights considered.';
+        aiInput.value='';
+      }).withFailureHandler(function(err){
+        studioAiBusy=false;ask.disabled=false;ask.textContent='Generate with AI';
+        aiStatus.textContent=(err&&err.message)||'AI request failed. Please try again.';
+        studioBubble('system','Could not generate. Your original request is still available to retry.');
+        aiInput.value=message;
+      }).studioCreativeReply({serviceId:serviceEl.value||'',message:message,history:history});
+    }
+    document.getElementById('studioAsk').addEventListener('click',sendStudioPrompt);
+    aiInput.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();sendStudioPrompt();}});
+    document.querySelectorAll('[data-ai-prompt]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var topic=input.value.trim();
+        aiInput.value=btn.dataset.aiPrompt+(topic?' Topic: '+topic:'');
+        aiInput.focus();
+      });
+    });
+    useBtn.addEventListener('click',function(){
+      if(!studioLatest)return;
+      input.value=studioLatest;
+      input.focus();input.scrollIntoView({behavior:'smooth',block:'center'});
+      aiStatus.textContent='AI draft copied into your idea box. Review and edit before continuing to New Post.';
+    });
+    document.getElementById('studioResetChat').addEventListener('click',function(){
+      studioTurns=[];studioLatest='';useBtn.disabled=true;chatEl.textContent='';
+      studioBubble('system','New conversation. Select a service and create your next idea.');
+      studioSources([]);aiStatus.textContent='';
+    });
+
+    document.getElementById('studioLoadResearch').addEventListener('click',loadStudioResearch);
+    serviceEl.addEventListener('change',loadStudioResearch);
+
+  })();
 
   function load(){
     document.getElementById('view-approve').innerHTML='<div class="loading">Loading…</div>';
