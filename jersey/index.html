@@ -256,7 +256,7 @@
         <button class="btn" type="button" id="studioResetChat">New conversation</button>
       </div>
       <div id="studioAiStatus" class="studio-note" role="status" aria-live="polite"></div>
-      <details id="studioSourcesDetails"><summary>Research sources used</summary><div id="studioAiSources" class="studio-note">Available with a generated response.</div></details>
+      <details id="studioSourcesDetails"><summary>Related saved research sources (verify independently)</summary><div id="studioAiSources" class="studio-note">Available with a generated response.</div></details>
     </section>
     <section class="card" id="studioResearchPanel">
       <div class="row"><strong>Research Intelligence</strong><span class="chip amber">Source-aware drafts</span></div>
@@ -662,7 +662,7 @@
     }
     function studioSources(refs){
       var el=document.getElementById('studioAiSources');el.textContent='';
-      if(!refs||!refs.length){el.textContent='No saved sources were linked to this response. Verify claims independently.';return;}
+      if(!refs||!refs.length){el.textContent='No related saved sources were found. Verify claims independently.';return;}
       refs.forEach(function(src){
         var line=document.createElement('p');
         var link=document.createElement('a');
