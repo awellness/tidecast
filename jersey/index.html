@@ -491,7 +491,7 @@
 
   function load(){
     document.getElementById('view-approve').innerHTML='<div class="loading">Loading…</div>';
-    api().withSuccessHandler(function(d){DATA=d;render();})
+    api().withSuccessHandler(function(d){DATA=d;DIRTY=false;LAST_LOAD=Date.now();render();})
       .withFailureHandler(function(e){document.getElementById('view-approve').innerHTML='<div class="empty"><strong>Could not load</strong>'+esc(e.message)+'</div>';})
       .getAppData();
   }
@@ -656,11 +656,13 @@
     }
   });
 
-  /* Phones sometimes drop an image request inside the app frame: retry once with a fresh URL. */
+  /* Phones sometimes drop an image request, and brand-new renders can take a few minutes to reach every device:
+     retry right away, then every 20 seconds for about 3 minutes. */
   window.imgRetry=function(img){
-    if(img.dataset.retried) return;
-    img.dataset.retried='1';
-    var u=img.getAttribute('src'); img.src=u+(u.indexOf('?')<0?'?':'&')+'r='+Date.now();
+    var n=+(img.dataset.retried||0); if(n>=10) return;
+    img.dataset.retried=String(n+1);
+    var base=img.dataset.base||(img.dataset.base=img.getAttribute('src'));
+    setTimeout(function(){ if(document.body.contains(img)) img.src=base+(base.indexOf('?')<0?'?':'&')+'r='+Date.now(); }, n===0?300:20000);
   };
 
   /* ---------- Videos ---------- */
@@ -678,7 +680,7 @@
           +(v.images.length>1?'<p class="meta" style="margin:0">Swipe to see all '+v.images.length+' slides.</p>':'')
           +'<dl><div><dt>Theme</dt><dd>'+esc(v.theme||'—')+'</dd></div><div><dt>Posts to</dt><dd>Facebook and Instagram</dd></div></dl>'
           +'<div class="plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1C6FA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>'+plan+'</div>'
-          +'<div class="btns"><button class="btn primary" data-act="ok" data-i="'+i+'">Looks good</button><button class="btn danger" data-act="no" data-i="'+i+'">Don\'t post</button></div>'
+          +'<div class="btns"><button class="btn primary" data-act="ok" data-i="'+i+'">Looks good</button><button class="btn danger" data-act="no" data-i="'+i+'">Don\'t post</button></div>'+'<button class="btn" style="width:100%;margin-top:8px" data-act="redo" data-i="'+i+'">Redo media</button>'
           +'</article>';
         return;
       }
@@ -689,7 +691,7 @@
         +'<dl><div><dt>Presenter</dt><dd>'+esc(v.presenter)+'</dd></div><div><dt>Music</dt><dd>'+esc(v.music||'—')+'</dd></div></dl></div></div>'
         +'<div class="plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1C6FA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>'+plan+'</div>'
         +'<p class="meta" style="margin:0">Turn on the AI label on TikTok and YouTube after it posts.</p>'
-        +'<div class="btns"><button class="btn primary" data-act="ok" data-i="'+i+'">Looks good</button><button class="btn danger" data-act="no" data-i="'+i+'">Don\'t post</button></div>'
+        +'<div class="btns"><button class="btn primary" data-act="ok" data-i="'+i+'">Looks good</button><button class="btn danger" data-act="no" data-i="'+i+'">Don\'t post</button></div>'+'<button class="btn" style="width:100%;margin-top:8px" data-act="redo" data-i="'+i+'">Redo media</button>'
         +'</article>';
     });
     if(DATA.inProduction.length){
@@ -706,6 +708,13 @@
     var v=DATA.videos[+b.dataset.i];
     var card=b.closest('article'); card.querySelectorAll('button').forEach(function(x){x.disabled=true;});
     var fail=function(err){toast(err.message);card.querySelectorAll('button').forEach(function(x){x.disabled=false;});};
+    if(b.dataset.act==='redo'){
+      if(!confirm('Make this '+(v.isImage?'post':'video')+' again? The text stays the same; the pictures, clips and finished file are made fresh on the next production run.')){card.querySelectorAll('button').forEach(function(x){x.disabled=false;});return;}
+      api().withSuccessHandler(function(r){
+        toast(r.wasPosted?'Redo set. It was already scheduled or posted: delete the old one in GHL Social Planner.':'Redo set. The new version comes on the next production run.');load();
+      }).withFailureHandler(fail).redoMedia({row:v.row,id:v.id});
+      return;
+    }
     if(b.dataset.act==='ok'){
       api().withSuccessHandler(function(){toast('Marked as reviewed.');load();}).withFailureHandler(fail).videoOk({row:v.row,id:v.id});
     } else {
@@ -1140,6 +1149,34 @@
 
   document.querySelectorAll('nav button').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.view);});});
   document.getElementById('refresh').addEventListener('click',load);
+
+  /* Auto-refresh: quietly reloads the lists when you come back to the app, and every 2 minutes while it's open.
+     It skips a refresh while you're typing or editing a draft, while a video plays, or on the New post screen. */
+  var DIRTY=false, LAST_LOAD=Date.now(), QUIET_BUSY=false;
+  document.addEventListener('input',function(e){ if(e.target.closest('#view-approve')) DIRTY=true; },true);
+  function quietLoadOk(){
+    if(!TOKEN||!DATA||QUIET_BUSY||document.visibilityState!=='visible') return false;
+    var a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;
+    if(DIRTY) return false;
+    if(!document.getElementById('view-new').classList.contains('hidden')) return false;
+    var playing=[].some.call(document.querySelectorAll('video'),function(v){return !v.paused&&!v.ended;});
+    return !playing;
+  }
+  function quietLoad(){
+    if(!quietLoadOk()) return;
+    QUIET_BUSY=true;
+    api().withSuccessHandler(function(d){
+      QUIET_BUSY=false; LAST_LOAD=Date.now();
+      if(!quietLoadOk()) return;
+      if(JSON.stringify(d)===JSON.stringify(DATA)) return;   // nothing changed: leave the screen alone
+      var y=window.scrollY; DATA=d; render(); window.scrollTo(0,y);
+    }).withFailureHandler(function(){QUIET_BUSY=false;}).getAppData();
+  }
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible'&&Date.now()-LAST_LOAD>20000) quietLoad();
+  });
+  window.addEventListener('pageshow',function(e){ if(e.persisted) quietLoad(); });
+  setInterval(quietLoad,120000);
 
   function showLogin(){
     document.getElementById('login').classList.remove('hidden');
